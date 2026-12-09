@@ -1,0 +1,12 @@
+# Credentials
+config/db.php
+
+# Student handwritten uploads
+uploads/submissions/*
+!uploads/submissions/.gitkeep
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
