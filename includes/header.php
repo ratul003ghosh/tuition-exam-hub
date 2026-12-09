@@ -37,6 +37,10 @@ $badgeCls  = $role === 'teacher'
                         <?= $roleLabel ?>
                     </span>
                 </div>
+                <a href="../auth/change_password.php"
+                   class="text-sm font-medium text-slate-600 hover:text-indigo-600 px-3 py-1.5 rounded-lg border border-slate-200 hover:border-indigo-200 hover:bg-indigo-50 transition">
+                    Change Password
+                </a>
                 <a href="../auth/logout.php"
                    class="text-sm font-medium text-slate-600 hover:text-rose-600 px-3 py-1.5 rounded-lg border border-slate-200 hover:border-rose-200 hover:bg-rose-50 transition">
                     Logout

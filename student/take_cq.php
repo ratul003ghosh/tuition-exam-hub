@@ -68,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $allowed  = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
 
             if (in_array($ext, $allowed, true) && $_FILES['submission_file']['size'] <= 10 * 1024 * 1024) {
-                $newName = sprintf('exam%d_student%d_%s.%s', $examNo, $studentId, bin2hex(random_bytes(6)), $ext);
+                $newName = sprintf('exam%d_student%d_%s.%s', $examNo, $studentId, bin2hex(random_bytes(16)), $ext);
                 if (move_uploaded_file($tmpName, $uploadDir . $newName)) {
                     $savedFiles[] = $newName;
                 }
