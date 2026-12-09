@@ -31,6 +31,12 @@ $badgeCls  = $role === 'teacher'
             </div>
 
             <div class="flex items-center gap-3 sm:gap-4">
+                <?php if ($role === 'teacher'): ?>
+                    <a href="../teacher/manage_students.php"
+                       class="text-sm font-medium text-indigo-600 hover:text-indigo-800 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 transition">
+                        Manage Students
+                    </a>
+                <?php endif; ?>
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-medium text-slate-700"><?= $fullName ?></span>
                     <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full border <?= $badgeCls ?>">

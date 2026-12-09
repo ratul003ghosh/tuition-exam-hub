@@ -1,5 +1,6 @@
-# Credentials
+# Credentials & Secrets
 config/db.php
+config/secrets.php
 
 # Student handwritten uploads
 uploads/submissions/*
