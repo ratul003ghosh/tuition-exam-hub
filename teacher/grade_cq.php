@@ -10,6 +10,7 @@ $examNo = (int)($_GET['exam_no'] ?? $_POST['exam_no'] ?? 0);
 $saved  = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submission_id'])) {
+    verify_csrf();
     $subId  = (int)$_POST['submission_id'];
     $qMarks = $_POST['q_marks'] ?? [];
     $score  = 0.0;
@@ -92,6 +93,7 @@ require_once __DIR__ . '/../includes/header.php';
             $files   = $decoded['files'] ?? [];
         ?>
             <form method="POST" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
+                <?= csrf_field() ?>
                 <input type="hidden" name="exam_no" value="<?= $examNo ?>">
                 <input type="hidden" name="submission_id" value="<?= (int)$sub['id'] ?>">
 

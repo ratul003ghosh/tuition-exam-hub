@@ -25,3 +25,5 @@ jobs:
             **/.git*/**
             README.md
             database.sql
+            setup_users.php
+            config/secrets.example.php

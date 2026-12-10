@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('Forbidden: This script can only be executed from the command line.');
+}
+
 require_once __DIR__ . '/config/db.php';
 
 $secretsPath = __DIR__ . '/config/secrets.php';

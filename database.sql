@@ -1,6 +1,3 @@
-CREATE DATABASE IF NOT EXISTS `ssc_exam_portal` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `ssc_exam_portal`;
-
 -- 1. Users table
 CREATE TABLE IF NOT EXISTS `users` (
     `id` INT AUTO_INCREMENT PRIMARY KEY,

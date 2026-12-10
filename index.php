@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/auth_guard.php';
 
 if (isset($_SESSION['user_id'], $_SESSION['role'])) {
     $dest = $_SESSION['role'] === 'teacher' ? 'teacher/dashboard.php' : 'student/dashboard.php';
@@ -39,6 +40,7 @@ unset($_SESSION['login_error']);
             <?php endif; ?>
 
             <form action="auth/login_process.php" method="POST" class="space-y-5">
+                <?= csrf_field() ?>
                 <div>
                     <label for="username" class="block text-sm font-medium text-slate-700 mb-1.5">Username</label>
                     <input type="text" id="username" name="username" required autofocus
@@ -60,7 +62,17 @@ unset($_SESSION['login_error']);
             </form>
         </div>
 
-        <p class="text-center text-xs text-slate-400 mt-6">
+        <div class="mt-5 rounded-xl bg-white/80 border border-slate-200/80 p-4 text-xs text-slate-600 space-y-1.5">
+            <p class="font-semibold text-slate-800">Private SSC/HSC Tuition Examination Portal</p>
+            <p>
+                This portal is exclusively for enrolled tuition students and their teacher to conduct scheduled Math &amp; English MCQ and CQ exams and review graded results.
+            </p>
+            <p class="text-slate-500">
+                <strong>Privacy Notice:</strong> Student usernames, exam answers, and uploaded scripts are used solely for academic evaluation within this private batch and are never shared with third parties.
+            </p>
+        </div>
+
+        <p class="text-center text-xs text-slate-400 mt-4">
             SSC Tuition Exam Hub &middot; Asia/Dhaka Timezone
         </p>
     </div>

@@ -102,6 +102,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <form id="mcqForm" action="submit_mcq.php" method="POST" class="space-y-6">
+    <?= csrf_field() ?>
     <input type="hidden" name="exam_no" value="<?= $examNo ?>">
 
     <?php foreach ($questions as $idx => $q): ?>

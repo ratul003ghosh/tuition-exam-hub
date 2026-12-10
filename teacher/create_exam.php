@@ -9,6 +9,7 @@ require_role('teacher');
 $error = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
     $subject      = $_POST['subject'] ?? '';
     $chapterName  = trim($_POST['chapter_name'] ?? '');
     $examType     = $_POST['exam_type'] ?? '';
@@ -129,6 +130,7 @@ require_once __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 
 <form method="POST" id="examForm" class="space-y-8">
+    <?= csrf_field() ?>
     <!-- Step 1: Standardized Exam Header -->
     <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
         <h2 class="text-base font-semibold text-slate-900 mb-4">1. Exam Header Details</h2>

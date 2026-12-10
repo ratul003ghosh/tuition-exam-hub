@@ -38,6 +38,7 @@ $examLabel = 'Exam ' . str_pad((string)$exam['exam_no'], 2, '0', STR_PAD_LEFT);
 $error     = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
     if ($now < $startTime || $now > $endTime) {
         $error = 'Submission window is closed.';
     } else {
@@ -180,6 +181,7 @@ $watermarkText = sprintf(
 <?php endif; ?>
 
 <form method="POST" enctype="multipart/form-data" class="space-y-6">
+    <?= csrf_field() ?>
     <input type="hidden" name="exam_no" value="<?= $examNo ?>">
 
     <!-- Protected Question Paper with Dynamic Watermark -->

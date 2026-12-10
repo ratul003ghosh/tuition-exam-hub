@@ -11,6 +11,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+verify_csrf();
+
 $studentId = current_user_id();
 $examNo    = (int)($_POST['exam_no'] ?? 0);
 $answers   = $_POST['answers'] ?? [];

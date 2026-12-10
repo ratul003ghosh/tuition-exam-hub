@@ -11,6 +11,7 @@ $error   = null;
 $success = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
     $currentPassword = $_POST['current_password'] ?? '';
     $newPassword     = $_POST['new_password'] ?? '';
     $confirmPassword = $_POST['confirm_password'] ?? '';
@@ -67,6 +68,7 @@ require_once __DIR__ . '/../includes/header.php';
         <?php endif; ?>
 
         <form method="POST" class="mt-6 space-y-4">
+            <?= csrf_field() ?>
             <div>
                 <label for="current_password" class="block text-sm font-medium text-slate-700 mb-1">Current Password</label>
                 <input type="password" id="current_password" name="current_password" required

@@ -10,6 +10,7 @@ $error   = null;
 $success = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'add') {
@@ -112,6 +113,7 @@ require_once __DIR__ . '/../includes/header.php';
 <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm mb-8">
     <h2 class="text-base font-semibold text-slate-900 mb-4">Add New Student</h2>
     <form method="POST" class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+        <?= csrf_field() ?>
         <input type="hidden" name="action" value="add">
         <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
@@ -155,6 +157,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <tr class="hover:bg-slate-50/70">
                         <td class="px-6 py-4">
                             <form method="POST" class="flex flex-wrap items-center gap-2">
+                                <?= csrf_field() ?>
                                 <input type="hidden" name="action" value="edit">
                                 <input type="hidden" name="student_id" value="<?= (int)$st['id'] ?>">
                                 <input type="text" name="full_name" value="<?= htmlspecialchars($st['full_name'], ENT_QUOTES, 'UTF-8') ?>" required
@@ -172,6 +175,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </td>
                         <td class="px-6 py-4">
                             <form method="POST" class="flex items-center gap-2">
+                                <?= csrf_field() ?>
                                 <input type="hidden" name="action" value="reset_password">
                                 <input type="hidden" name="student_id" value="<?= (int)$st['id'] ?>">
                                 <input type="password" name="new_password" minlength="6" required placeholder="New password"
