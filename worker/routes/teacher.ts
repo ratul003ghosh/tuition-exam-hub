@@ -303,4 +303,170 @@ teacher.post('/submissions/:id/grade', async (c) => {
   return c.json({ ok: true });
 });
 
+// Question Bank CRUD (teacher-only)
+teacher.get('/question-bank', async (c) => {
+  const subject = c.req.query('subject');
+  const classLevel = c.req.query('class_level');
+  const qType = c.req.query('q_type');
+  const difficulty = c.req.query('difficulty');
+  const search = (c.req.query('search') ?? '').trim().toLowerCase();
+
+  let sql = 'SELECT * FROM question_bank WHERE 1=1';
+  const binds: unknown[] = [];
+
+  if (subject && ['Math', 'English'].includes(subject)) {
+    sql += ' AND subject = ?';
+    binds.push(subject);
+  }
+  if (classLevel && ['SSC', 'HSC'].includes(classLevel)) {
+    sql += ' AND class_level = ?';
+    binds.push(classLevel);
+  }
+  if (qType && ['MCQ', 'TF', 'SHORT', 'CQ'].includes(qType)) {
+    sql += ' AND q_type = ?';
+    binds.push(qType);
+  }
+  if (difficulty && ['Easy', 'Medium', 'Hard'].includes(difficulty)) {
+    sql += ' AND difficulty = ?';
+    binds.push(difficulty);
+  }
+  if (search) {
+    sql += ' AND (LOWER(question_text) LIKE ? OR LOWER(topic) LIKE ?)';
+    binds.push(`%${search}%`, `%${search}%`);
+  }
+
+  sql += ' ORDER BY id DESC';
+  const stmt = c.env.DB.prepare(sql);
+  const rows = binds.length > 0 ? await stmt.bind(...binds).all() : await stmt.all();
+  return c.json({ questions: rows.results });
+});
+
+teacher.post('/question-bank', async (c) => {
+  const body = await c.req
+    .json<{
+      subject?: string;
+      class_level?: string;
+      topic?: string;
+      q_type?: string;
+      difficulty?: string;
+      question_text?: string;
+      opt_a?: string | null;
+      opt_b?: string | null;
+      opt_c?: string | null;
+      opt_d?: string | null;
+      correct_answer?: string;
+      acceptable_answers?: string[];
+      subquestions?: Array<{ label: string; text: string; marks: number }>;
+      explanation?: string | null;
+      marks?: number;
+    }>()
+    .catch(() => ({} as Record<string, never>));
+
+  const subject = body.subject ?? '';
+  const classLevel = body.class_level ?? '';
+  const topic = (body.topic ?? '').trim();
+  const qType = body.q_type ?? '';
+  const difficulty = body.difficulty ?? 'Medium';
+  const questionText = (body.question_text ?? '').trim();
+  const correctAnswer = (body.correct_answer ?? '').trim();
+  const marks = Math.max(0.5, Number(body.marks ?? 1));
+
+  if (
+    !['Math', 'English'].includes(subject) ||
+    !['SSC', 'HSC'].includes(classLevel) ||
+    !topic ||
+    !['MCQ', 'TF', 'SHORT', 'CQ'].includes(qType) ||
+    !['Easy', 'Medium', 'Hard'].includes(difficulty) ||
+    !questionText ||
+    !correctAnswer
+  ) {
+    return c.json({ error: 'All required question fields must be valid.' }, 400);
+  }
+
+  const res = await c.env.DB.prepare(
+    `INSERT INTO question_bank
+      (subject, class_level, topic, q_type, difficulty, question_text, opt_a, opt_b, opt_c, opt_d, correct_answer, acceptable_answers_json, subquestions_json, explanation, marks)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(
+      subject,
+      classLevel,
+      topic,
+      qType,
+      difficulty,
+      questionText,
+      body.opt_a ?? null,
+      body.opt_b ?? null,
+      body.opt_c ?? null,
+      body.opt_d ?? null,
+      correctAnswer,
+      body.acceptable_answers ? JSON.stringify(body.acceptable_answers) : null,
+      body.subquestions ? JSON.stringify(body.subquestions) : null,
+      body.explanation ?? null,
+      marks
+    )
+    .run();
+
+  return c.json({ id: res.meta.last_row_id }, 201);
+});
+
+teacher.patch('/question-bank/:id', async (c) => {
+  const id = parseInt(c.req.param('id'), 10);
+  const body = await c.req
+    .json<{
+      subject?: string;
+      class_level?: string;
+      topic?: string;
+      q_type?: string;
+      difficulty?: string;
+      question_text?: string;
+      opt_a?: string | null;
+      opt_b?: string | null;
+      opt_c?: string | null;
+      opt_d?: string | null;
+      correct_answer?: string;
+      explanation?: string | null;
+      marks?: number;
+    }>()
+    .catch(() => ({} as Record<string, never>));
+
+  if (!id || !body.question_text?.trim() || !body.correct_answer?.trim()) {
+    return c.json({ error: 'Valid question ID, text, and answer are required.' }, 400);
+  }
+
+  await c.env.DB.prepare(
+    `UPDATE question_bank
+     SET subject = ?, class_level = ?, topic = ?, q_type = ?, difficulty = ?,
+         question_text = ?, opt_a = ?, opt_b = ?, opt_c = ?, opt_d = ?,
+         correct_answer = ?, explanation = ?, marks = ?, updated_at = datetime('now', '+6 hours')
+     WHERE id = ?`
+  )
+    .bind(
+      body.subject ?? 'Math',
+      body.class_level ?? 'SSC',
+      (body.topic ?? 'General').trim(),
+      body.q_type ?? 'MCQ',
+      body.difficulty ?? 'Medium',
+      body.question_text.trim(),
+      body.opt_a ?? null,
+      body.opt_b ?? null,
+      body.opt_c ?? null,
+      body.opt_d ?? null,
+      body.correct_answer.trim(),
+      body.explanation ?? null,
+      Math.max(0.5, Number(body.marks ?? 1)),
+      id
+    )
+    .run();
+
+  return c.json({ ok: true });
+});
+
+teacher.delete('/question-bank/:id', async (c) => {
+  const id = parseInt(c.req.param('id'), 10);
+  if (!id) return c.json({ error: 'Invalid question ID.' }, 400);
+  await c.env.DB.prepare('DELETE FROM question_bank WHERE id = ?').bind(id).run();
+  return c.json({ ok: true });
+});
+
 export default teacher;
