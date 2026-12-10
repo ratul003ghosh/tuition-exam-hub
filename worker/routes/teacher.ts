@@ -1,0 +1,287 @@
+import { Hono } from 'hono';
+import { AppVariables, Env } from '../types';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { hashPassword } from '../lib/crypto';
+
+const teacher = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+
+teacher.use('*', requireAuth, requireRole('teacher'));
+
+teacher.get('/dashboard', async (c) => {
+  const nowIso = new Date().toISOString();
+  const totalExams = await c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM exams').first<{ cnt: number }>();
+  const activeExams = await c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM exams WHERE end_time >= ?')
+    .bind(nowIso)
+    .first<{ cnt: number }>();
+  const pendingCq = await c.env.DB.prepare(
+    'SELECT COUNT(*) AS cnt FROM submissions WHERE is_graded = 0'
+  ).first<{ cnt: number }>();
+
+  const students = await c.env.DB.prepare(
+    `SELECT u.id, u.full_name, u.username, u.group_id, g.name AS group_name,
+            COUNT(s.id) AS graded_count,
+            COALESCE(AVG(CASE WHEN s.total_marks > 0 THEN (s.score * 100.0 / s.total_marks) ELSE NULL END), 0) AS avg_pct
+     FROM users u
+     LEFT JOIN student_groups g ON u.group_id = g.id
+     LEFT JOIN submissions s ON u.id = s.student_id AND s.is_graded = 1
+     WHERE u.role = 'student'
+     GROUP BY u.id, u.full_name, u.username, u.group_id, g.name
+     ORDER BY u.id ASC`
+  ).all();
+
+  const groups = await c.env.DB.prepare('SELECT id, name FROM student_groups ORDER BY id ASC').all();
+
+  return c.json({
+    stats: {
+      totalExams: totalExams?.cnt ?? 0,
+      activeExams: activeExams?.cnt ?? 0,
+      pendingReviews: pendingCq?.cnt ?? 0,
+    },
+    students: students.results,
+    groups: groups.results,
+  });
+});
+
+teacher.get('/groups', async (c) => {
+  const groups = await c.env.DB.prepare('SELECT id, name, created_at FROM student_groups ORDER BY id ASC').all();
+  return c.json({ groups: groups.results });
+});
+
+teacher.post('/groups', async (c) => {
+  const body = await c.req.json<{ name?: string }>().catch(() => ({}));
+  const name = (body.name ?? '').trim();
+  if (!name) return c.json({ error: 'Group name is required.' }, 400);
+
+  try {
+    const res = await c.env.DB.prepare('INSERT INTO student_groups (name) VALUES (?)').bind(name).run();
+    return c.json({ id: res.meta.last_row_id, name }, 201);
+  } catch {
+    return c.json({ error: 'Group already exists.' }, 409);
+  }
+});
+
+teacher.get('/students', async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT u.id, u.full_name, u.username, u.group_id, g.name AS group_name, u.created_at
+     FROM users u
+     LEFT JOIN student_groups g ON u.group_id = g.id
+     WHERE u.role = 'student'
+     ORDER BY u.id ASC`
+  ).all();
+  return c.json({ students: rows.results });
+});
+
+teacher.post('/students', async (c) => {
+  const body = await c.req
+    .json<{ full_name?: string; username?: string; password?: string; group_id?: number | null }>()
+    .catch(() => ({}));
+
+  const fullName = (body.full_name ?? '').trim();
+  const username = (body.username ?? '').trim();
+  const password = body.password ?? '';
+  const groupId = body.group_id ?? null;
+
+  if (!fullName || !username || password.length < 6) {
+    return c.json({ error: 'Full name, username, and password (min 6 chars) are required.' }, 400);
+  }
+
+  const passwordHash = await hashPassword(password);
+  try {
+    const res = await c.env.DB.prepare(
+      `INSERT INTO users (full_name, username, password_hash, role, group_id)
+       VALUES (?, ?, ?, 'student', ?)`
+    )
+      .bind(fullName, username, passwordHash, groupId)
+      .run();
+    return c.json({ id: res.meta.last_row_id, full_name: fullName, username, group_id: groupId }, 201);
+  } catch {
+    return c.json({ error: 'Username already exists.' }, 409);
+  }
+});
+
+teacher.patch('/students/:id', async (c) => {
+  const id = parseInt(c.req.param('id'), 10);
+  const body = await c.req
+    .json<{ full_name?: string; username?: string; group_id?: number | null }>()
+    .catch(() => ({}));
+
+  const fullName = (body.full_name ?? '').trim();
+  const username = (body.username ?? '').trim();
+  const groupId = body.group_id ?? null;
+
+  if (!id || !fullName || !username) {
+    return c.json({ error: 'Valid student ID, full name, and username are required.' }, 400);
+  }
+
+  try {
+    await c.env.DB.prepare(
+      `UPDATE users SET full_name = ?, username = ?, group_id = ? WHERE id = ? AND role = 'student'`
+    )
+      .bind(fullName, username, groupId, id)
+      .run();
+    return c.json({ ok: true });
+  } catch {
+    return c.json({ error: 'Username already taken.' }, 409);
+  }
+});
+
+teacher.post('/students/:id/reset-password', async (c) => {
+  const id = parseInt(c.req.param('id'), 10);
+  const body = await c.req.json<{ new_password?: string }>().catch(() => ({}));
+  const newPass = body.new_password ?? '';
+
+  if (!id || newPass.length < 6) {
+    return c.json({ error: 'New password must be at least 6 characters.' }, 400);
+  }
+
+  const passwordHash = await hashPassword(newPass);
+  await c.env.DB.prepare(`UPDATE users SET password_hash = ? WHERE id = ? AND role = 'student'`)
+    .bind(passwordHash, id)
+    .run();
+
+  return c.json({ ok: true });
+});
+
+teacher.get('/exams', async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT e.*, g.name AS group_name
+     FROM exams e
+     LEFT JOIN student_groups g ON e.group_id = g.id
+     ORDER BY e.exam_no DESC`
+  ).all();
+  return c.json({ exams: rows.results });
+});
+
+teacher.post('/exams', async (c) => {
+  const body = await c.req
+    .json<{
+      subject?: string;
+      chapter_name?: string;
+      exam_type?: string;
+      group_id?: number | null;
+      start_time?: string;
+      end_time?: string;
+      duration_mins?: number;
+      questions?: Array<{
+        q_type: 'MCQ' | 'TF' | 'SHORT' | 'CQ';
+        question_text: string;
+        opt_a?: string | null;
+        opt_b?: string | null;
+        opt_c?: string | null;
+        opt_d?: string | null;
+        correct_answer: string;
+        acceptable_answers?: string[];
+        marks?: number;
+      }>;
+    }>()
+    .catch(() => ({}));
+
+  const subject = body.subject ?? '';
+  const chapterName = (body.chapter_name ?? '').trim();
+  const examType = body.exam_type ?? '';
+  const groupId = body.group_id ?? null;
+  const startTime = body.start_time ?? '';
+  const endTime = body.end_time ?? '';
+  const durationMins = Math.max(1, Number(body.duration_mins ?? 40));
+  const questions = body.questions ?? [];
+
+  if (!['Math', 'English'].includes(subject) || !chapterName || !['MCQ', 'CQ', 'MIXED'].includes(examType)) {
+    return c.json({ error: 'Invalid subject, chapter name, or exam type.' }, 400);
+  }
+  if (!startTime || !endTime || Date.parse(endTime) <= Date.parse(startTime)) {
+    return c.json({ error: 'Valid start_time and end_time (end > start) are required.' }, 400);
+  }
+  if (!Array.isArray(questions) || questions.length === 0) {
+    return c.json({ error: 'At least one question is required.' }, 400);
+  }
+
+  const examRes = await c.env.DB.prepare(
+    `INSERT INTO exams (subject, chapter_name, exam_type, group_id, start_time, end_time, duration_mins)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(subject, chapterName, examType, groupId, startTime, endTime, durationMins)
+    .run();
+
+  const examNo = examRes.meta.last_row_id;
+
+  const stmts = questions.map((q) =>
+    c.env.DB.prepare(
+      `INSERT INTO questions (exam_no, q_type, question_text, opt_a, opt_b, opt_c, opt_d, correct_answer, acceptable_answers_json, marks)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      examNo,
+      q.q_type,
+      q.question_text.trim(),
+      q.opt_a ?? null,
+      q.opt_b ?? null,
+      q.opt_c ?? null,
+      q.opt_d ?? null,
+      q.correct_answer.trim(),
+      q.acceptable_answers ? JSON.stringify(q.acceptable_answers) : null,
+      Math.max(0.5, Number(q.marks ?? 1))
+    )
+  );
+
+  await c.env.DB.batch(stmts);
+  return c.json({ exam_no: examNo }, 201);
+});
+
+teacher.get('/exams/:id', async (c) => {
+  const examNo = parseInt(c.req.param('id'), 10);
+  const exam = await c.env.DB.prepare(
+    `SELECT e.*, g.name AS group_name
+     FROM exams e
+     LEFT JOIN student_groups g ON e.group_id = g.id
+     WHERE e.exam_no = ?`
+  )
+    .bind(examNo)
+    .first();
+
+  if (!exam) return c.json({ error: 'Exam not found.' }, 404);
+
+  const questions = await c.env.DB.prepare('SELECT * FROM questions WHERE exam_no = ? ORDER BY id ASC')
+    .bind(examNo)
+    .all();
+
+  return c.json({ exam, questions: questions.results });
+});
+
+teacher.get('/submissions', async (c) => {
+  const examNo = c.req.query('exam_no');
+  const query = examNo
+    ? `SELECT s.*, u.full_name, u.username, e.subject, e.chapter_name, e.exam_type
+       FROM submissions s
+       JOIN users u ON s.student_id = u.id
+       JOIN exams e ON s.exam_no = e.exam_no
+       WHERE s.exam_no = ?
+       ORDER BY s.submitted_at DESC`
+    : `SELECT s.*, u.full_name, u.username, e.subject, e.chapter_name, e.exam_type
+       FROM submissions s
+       JOIN users u ON s.student_id = u.id
+       JOIN exams e ON s.exam_no = e.exam_no
+       ORDER BY s.is_graded ASC, s.submitted_at DESC`;
+
+  const stmt = examNo ? c.env.DB.prepare(query).bind(parseInt(examNo, 10)) : c.env.DB.prepare(query);
+  const rows = await stmt.all();
+  return c.json({ submissions: rows.results });
+});
+
+teacher.post('/submissions/:id/grade', async (c) => {
+  const subId = parseInt(c.req.param('id'), 10);
+  const body = await c.req.json<{ score?: number }>().catch(() => ({}));
+  const score = Number(body.score);
+
+  if (!subId || !Number.isFinite(score) || score < 0) {
+    return c.json({ error: 'Valid submission ID and non-negative score are required.' }, 400);
+  }
+
+  await c.env.DB.prepare(
+    'UPDATE submissions SET score = ?, needs_review = 0, is_graded = 1 WHERE id = ?'
+  )
+    .bind(score, subId)
+    .run();
+
+  return c.json({ ok: true });
+});
+
+export default teacher;

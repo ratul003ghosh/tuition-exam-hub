@@ -1,6 +1,12 @@
 # Credentials & Secrets
 config/db.php
 config/secrets.php
+.dev.vars
+
+# Node / Vite / Wrangler
+node_modules/
+dist/
+.wrangler/
 
 # Student handwritten uploads
 uploads/submissions/*
