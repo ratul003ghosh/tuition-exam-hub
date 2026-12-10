@@ -135,18 +135,20 @@ export default function TeacherDashboard() {
   const [updPass, setUpdPass] = useState('');
 
   async function loadAll() {
-    const [dash, ex, subs, qb] = await Promise.all([
+    const [dashRes, exRes, subsRes, qbRes] = await Promise.allSettled([
       api<{ stats: typeof stats; students: StudentRow[]; groups: Group[] }>('/api/teacher/dashboard'),
       api<{ exams: ExamRow[] }>('/api/teacher/exams'),
       api<{ submissions: SubmissionRow[] }>('/api/teacher/submissions'),
       api<{ questions: BankQuestion[] }>('/api/teacher/question-bank'),
     ]);
-    setStats(dash.stats);
-    setStudents(dash.students);
-    setGroups(dash.groups);
-    setExams(ex.exams);
-    setSubmissions(subs.submissions);
-    setBank(qb.questions);
+    if (dashRes.status === 'fulfilled') {
+      setStats(dashRes.value.stats);
+      setStudents(dashRes.value.students);
+      setGroups(dashRes.value.groups);
+    }
+    if (exRes.status === 'fulfilled') setExams(exRes.value.exams);
+    if (subsRes.status === 'fulfilled') setSubmissions(subsRes.value.submissions);
+    if (qbRes.status === 'fulfilled') setBank(qbRes.value.questions);
   }
 
   useEffect(() => {
