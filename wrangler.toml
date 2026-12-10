@@ -10,5 +10,5 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "exam-platform-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "16fd3d66-0dd0-4eb3-823f-3db7a4f55380"
 migrations_dir = "migrations"

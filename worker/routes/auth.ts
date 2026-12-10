@@ -11,7 +11,7 @@ const LOCKOUT_MS = 5 * 60 * 1000;
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
 auth.post('/login', async (c) => {
-  const body = await c.req.json<{ username?: string; password?: string }>().catch(() => ({}));
+  const body = await c.req.json<{ username?: string; password?: string }>().catch(() => ({} as { username?: string; password?: string }));
   const username = (body.username ?? '').trim();
   const password = body.password ?? '';
 
@@ -20,6 +20,11 @@ auth.post('/login', async (c) => {
   }
 
   const attemptKey = `user:${username.toLowerCase()}`;
+  const rawIp = c.req.header('CF-Connecting-IP') ?? c.req.header('X-Forwarded-For') ?? 'unknown';
+  const ipDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawIp));
+  const ipHash = Array.from(new Uint8Array(ipDigest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  const ipKey = `ip:${ipHash}`;
+
   const now = Date.now();
   const attemptRow = await c.env.DB.prepare(
     'SELECT attempts, locked_until FROM login_attempts WHERE attempt_key = ?'
@@ -27,7 +32,16 @@ auth.post('/login', async (c) => {
     .bind(attemptKey)
     .first<{ attempts: number; locked_until: string | null }>();
 
-  if (attemptRow?.locked_until && Date.parse(attemptRow.locked_until) > now) {
+  const ipRow = await c.env.DB.prepare(
+    'SELECT attempts, locked_until FROM login_attempts WHERE attempt_key = ?'
+  )
+    .bind(ipKey)
+    .first<{ attempts: number; locked_until: string | null }>();
+
+  if (
+    (attemptRow?.locked_until && Date.parse(attemptRow.locked_until) > now) ||
+    (ipRow?.locked_until && Date.parse(ipRow.locked_until) > now)
+  ) {
     return c.json({ error: 'Too many failed attempts. Please try again in a few minutes.' }, 429);
   }
 
@@ -63,6 +77,19 @@ auth.post('/login', async (c) => {
          locked_until = excluded.locked_until`
     )
       .bind(attemptKey, nextAttempts, lockedUntil)
+      .run();
+
+    const nextIpAttempts = (ipRow?.attempts ?? 0) + 1;
+    const ipLockedUntil =
+      nextIpAttempts >= MAX_ATTEMPTS * 3 ? new Date(now + LOCKOUT_MS).toISOString() : null;
+    await c.env.DB.prepare(
+      `INSERT INTO login_attempts (attempt_key, attempts, locked_until)
+       VALUES (?, ?, ?)
+       ON CONFLICT(attempt_key) DO UPDATE SET
+         attempts = CASE WHEN excluded.locked_until IS NOT NULL THEN 0 ELSE excluded.attempts END,
+         locked_until = excluded.locked_until`
+    )
+      .bind(ipKey, nextIpAttempts, ipLockedUntil)
       .run();
 
     return c.json({ error: 'Invalid username or password.' }, 401);
@@ -112,7 +139,7 @@ auth.post('/change-password', requireAuth, async (c) => {
   const user = c.get('user');
   const body = await c.req
     .json<{ current_password?: string; new_password?: string }>()
-    .catch(() => ({}));
+    .catch(() => ({} as { current_password?: string; new_password?: string }));
 
   const currentPassword = body.current_password ?? '';
   const newPassword = body.new_password ?? '';

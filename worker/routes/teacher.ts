@@ -48,7 +48,7 @@ teacher.get('/groups', async (c) => {
 });
 
 teacher.post('/groups', async (c) => {
-  const body = await c.req.json<{ name?: string }>().catch(() => ({}));
+  const body = await c.req.json<{ name?: string }>().catch(() => ({} as { name?: string }));
   const name = (body.name ?? '').trim();
   if (!name) return c.json({ error: 'Group name is required.' }, 400);
 
@@ -74,7 +74,7 @@ teacher.get('/students', async (c) => {
 teacher.post('/students', async (c) => {
   const body = await c.req
     .json<{ full_name?: string; username?: string; password?: string; group_id?: number | null }>()
-    .catch(() => ({}));
+    .catch(() => ({} as { full_name?: string; username?: string; password?: string; group_id?: number | null }));
 
   const fullName = (body.full_name ?? '').trim();
   const username = (body.username ?? '').trim();
@@ -103,7 +103,7 @@ teacher.patch('/students/:id', async (c) => {
   const id = parseInt(c.req.param('id'), 10);
   const body = await c.req
     .json<{ full_name?: string; username?: string; group_id?: number | null }>()
-    .catch(() => ({}));
+    .catch(() => ({} as { full_name?: string; username?: string; group_id?: number | null }));
 
   const fullName = (body.full_name ?? '').trim();
   const username = (body.username ?? '').trim();
@@ -127,7 +127,7 @@ teacher.patch('/students/:id', async (c) => {
 
 teacher.post('/students/:id/reset-password', async (c) => {
   const id = parseInt(c.req.param('id'), 10);
-  const body = await c.req.json<{ new_password?: string }>().catch(() => ({}));
+  const body = await c.req.json<{ new_password?: string }>().catch(() => ({} as { new_password?: string }));
   const newPass = body.new_password ?? '';
 
   if (!id || newPass.length < 6) {
@@ -174,7 +174,26 @@ teacher.post('/exams', async (c) => {
         marks?: number;
       }>;
     }>()
-    .catch(() => ({}));
+    .catch(() => ({} as {
+      subject?: string;
+      chapter_name?: string;
+      exam_type?: string;
+      group_id?: number | null;
+      start_time?: string;
+      end_time?: string;
+      duration_mins?: number;
+      questions?: Array<{
+        q_type: 'MCQ' | 'TF' | 'SHORT' | 'CQ';
+        question_text: string;
+        opt_a?: string | null;
+        opt_b?: string | null;
+        opt_c?: string | null;
+        opt_d?: string | null;
+        correct_answer: string;
+        acceptable_answers?: string[];
+        marks?: number;
+      }>;
+    }));
 
   const subject = body.subject ?? '';
   const chapterName = (body.chapter_name ?? '').trim();
@@ -268,7 +287,7 @@ teacher.get('/submissions', async (c) => {
 
 teacher.post('/submissions/:id/grade', async (c) => {
   const subId = parseInt(c.req.param('id'), 10);
-  const body = await c.req.json<{ score?: number }>().catch(() => ({}));
+  const body = await c.req.json<{ score?: number }>().catch(() => ({} as { score?: number }));
   const score = Number(body.score);
 
   if (!subId || !Number.isFinite(score) || score < 0) {

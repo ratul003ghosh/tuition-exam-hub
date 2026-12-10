@@ -129,7 +129,7 @@ student.post('/exams/:id/submit', async (c) => {
 
   const body = await c.req
     .json<{ answers?: Record<string, string> }>()
-    .catch(() => ({}));
+    .catch(() => ({} as { answers?: Record<string, string> }));
   const answers = body.answers ?? {};
 
   const qRows = await c.env.DB.prepare(
