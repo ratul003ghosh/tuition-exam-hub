@@ -86,7 +86,7 @@ export default function ExamReview({ examNo, user, onBack }: Props) {
       <div className="space-y-4">
         {data.questions?.map((q, idx) => (
           <div key={q.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-2">
-            <div className="font-semibold">Q{idx + 1}. {q.question_text}</div>
+            <div className="font-semibold whitespace-pre-line">Q{idx + 1}. {q.question_text}</div>
             <div className="text-sm text-slate-600 dark:text-slate-400">
               Your Answer: <strong>{data.submission.answers?.[String(q.id)] || 'Not Answered'}</strong>
             </div>

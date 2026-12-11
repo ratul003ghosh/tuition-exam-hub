@@ -86,13 +86,12 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
           <h1 className="font-bold text-base">{title}</h1>
         </div>
         <div
-          className={`px-4 py-1.5 rounded-xl font-mono font-bold text-sm ${
-            (remaining ?? 999) <= 60
-              ? 'bg-rose-100 text-rose-800'
-              : (remaining ?? 999) <= 300
-                ? 'bg-amber-100 text-amber-800'
-                : 'bg-emerald-100 text-emerald-800'
-          }`}
+          className={`px-4 py-1.5 rounded-xl font-mono font-bold text-sm ${(remaining ?? 999) <= 60
+            ? 'bg-rose-100 text-rose-800'
+            : (remaining ?? 999) <= 300
+              ? 'bg-amber-100 text-amber-800'
+              : 'bg-emerald-100 text-emerald-800'
+            }`}
         >
           {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
         </div>
@@ -114,7 +113,7 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
         {questions.map((q, idx) => (
           <div key={q.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
             <div className="flex justify-between gap-4 mb-3">
-              <div className="font-semibold">
+              <div className="font-semibold whitespace-pre-line">
                 <span className="text-indigo-600 mr-2">Q{idx + 1}.</span>
                 {q.question_text}
               </div>

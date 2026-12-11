@@ -73,7 +73,7 @@ export default function App() {
           {printData.questions.map((q, idx) => (
             <div key={q.id} className="border border-slate-200 rounded-xl p-4 break-inside-avoid">
               <div className="flex justify-between gap-4 font-semibold text-sm mb-2">
-                <span>Q{idx + 1} [{q.q_type}]. {q.question_text}</span>
+                <span className="whitespace-pre-line">Q{idx + 1} [{q.q_type}]. {q.question_text}</span>
                 <span className="shrink-0 text-xs text-slate-500">{q.marks}m</span>
               </div>
               {q.q_type === 'MCQ' && (
@@ -125,7 +125,7 @@ export default function App() {
           {printData.questions.map((q, idx) => (
             <div key={q.id} className="border border-slate-200 rounded-xl p-4 break-inside-avoid">
               <div className="flex justify-between gap-4 font-semibold text-sm mb-2">
-                <span>Q{idx + 1} [{q.q_type}]. {q.question_text}</span>
+                <span className="whitespace-pre-line">Q{idx + 1} [{q.q_type}]. {q.question_text}</span>
                 <span className="shrink-0 text-xs text-slate-500">{q.marks}m</span>
               </div>
               {q.q_type === 'MCQ' && (
