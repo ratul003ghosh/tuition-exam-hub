@@ -110,6 +110,8 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
   const mins = remaining !== null ? Math.floor(remaining / 60) : 0;
   const secs = remaining !== null ? remaining % 60 : 0;
 
+  const isCqOnly = questions.length > 0 && questions.every((q) => q.q_type === 'CQ');
+
   const unansweredCount =
     examMode === 'FORM'
       ? questions.filter((q) => q.q_type !== 'CQ' && !(answers[String(q.id)] ?? '').trim()).length
@@ -271,24 +273,30 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs text-slate-500">
-              {unansweredCount > 0
-                ? `${unansweredCount} required question(s) remaining before submission.`
-                : 'All required questions answered.'}
+          {!isCqOnly ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-slate-500">
+                {unansweredCount > 0
+                  ? `${unansweredCount} required question(s) remaining before submission.`
+                  : 'All required questions answered.'}
+              </div>
+              <button
+                onClick={() => {
+                  if (confirm('Submit your exam now? You cannot change answers afterward.')) {
+                    handleSubmit(false);
+                  }
+                }}
+                disabled={submitting || unansweredCount > 0}
+                className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-sm"
+              >
+                {submitting ? 'Submitting...' : 'Submit Exam'}
+              </button>
             </div>
-            <button
-              onClick={() => {
-                if (confirm('Submit your exam now? You cannot change answers afterward.')) {
-                  handleSubmit(false);
-                }
-              }}
-              disabled={submitting || unansweredCount > 0}
-              className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-sm"
-            >
-              {submitting ? 'Submitting...' : 'Submit Exam'}
-            </button>
-          </div>
+          ) : (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-4 text-xs text-slate-600 dark:text-slate-400 text-center">
+              Write your answers on paper and submit directly to your teacher. This exam will automatically lock when the timer expires.
+            </div>
+          )}
         </>
       )}
     </div>
