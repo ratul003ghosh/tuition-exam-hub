@@ -134,10 +134,10 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
           )}
           <div
             className={`px-4 py-1.5 rounded-xl font-mono font-bold text-sm ${(remaining ?? 999) <= 60
-                ? 'bg-rose-100 text-rose-800'
-                : (remaining ?? 999) <= 300
-                  ? 'bg-amber-100 text-amber-800'
-                  : 'bg-emerald-100 text-emerald-800'
+              ? 'bg-rose-100 text-rose-800'
+              : (remaining ?? 999) <= 300
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-emerald-100 text-emerald-800'
               }`}
           >
             {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
@@ -182,7 +182,57 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
       ) : (
         <>
           <div className="space-y-5">
-            {questions.map((q, idx) => (
+            {(() => {
+              const items: Array<
+                | { kind: 'single'; q: Question; idx: number }
+                | { kind: 'passage'; title: string; blanks: Array<{ q: Question; label: string }> }
+              > = [];
+
+              questions.forEach((q, idx) => {
+                const match = q.question_text.match(/^(Passage \d+ — [\s\S]+?)\n\nBlank \(([a-e])\):$/);
+                if (match && q.q_type === 'SHORT') {
+                  const [, passageText, label] = match;
+                  const last = items[items.length - 1];
+                  if (last && last.kind === 'passage' && last.title === passageText) {
+                    last.blanks.push({ q, label });
+                  } else {
+                    items.push({ kind: 'passage', title: passageText, blanks: [{ q, label }] });
+                  }
+                } else {
+                  items.push({ kind: 'single', q, idx });
+                }
+              });
+
+              return items.map((item, gIdx) => {
+                if (item.kind === 'passage') {
+                  return (
+                    <div key={`p-${gIdx}`} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+                      <div className="flex justify-between gap-4">
+                        <div className="font-semibold whitespace-pre-line">{item.title}</div>
+                        <span className="text-xs px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 shrink-0 h-fit">
+                          {item.blanks.length}m
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                        {item.blanks.map(({ q, label }) => (
+                          <div key={q.id}>
+                            <label className="block text-xs font-bold text-indigo-600 mb-1">({label})</label>
+                            <input
+                              type="text"
+                              value={answers[String(q.id)] ?? ''}
+                              onChange={(e) => updateAnswer(q.id, e.target.value)}
+                              placeholder={`(${label})`}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
+
+                const { q, idx } = item;
+                return (
               <div key={q.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
                 <div className="flex justify-between gap-4 mb-3">
                   <div className="font-semibold whitespace-pre-line">
@@ -201,8 +251,8 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
                         <label
                           key={letter}
                           className={`cursor-pointer px-4 py-2.5 rounded-xl border text-sm transition ${checked
-                              ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950 font-semibold'
-                              : 'border-slate-200 dark:border-slate-800'
+                            ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950 font-semibold'
+                            : 'border-slate-200 dark:border-slate-800'
                             }`}
                         >
                           <input
@@ -229,8 +279,8 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
                         <label
                           key={val}
                           className={`cursor-pointer px-5 py-2 rounded-xl border text-sm ${checked
-                              ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950 font-semibold'
-                              : 'border-slate-200 dark:border-slate-800'
+                            ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950 font-semibold'
+                            : 'border-slate-200 dark:border-slate-800'
                             }`}
                         >
                           <input
@@ -270,7 +320,9 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
                   </div>
                 )}
               </div>
-            ))}
+                );
+              });
+            })()}
           </div>
 
           {!isCqOnly ? (
