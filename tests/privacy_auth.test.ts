@@ -177,4 +177,21 @@ describe('Security, CSRF & Student Privacy', () => {
     );
     expect(res.status).toBe(409);
   });
+
+  it('sets Cache-Control: private, no-store on student endpoints and blocks unauthenticated /activity', async () => {
+    const unauthDb = createMockDb({});
+    const unauthAct = await app.request('/api/student/activity', {}, { DB: unauthDb, ASSETS: {} as Fetcher });
+    expect(unauthAct.status).toBe(401);
+
+    const studentDb = createMockDb({
+      sessionUser: { id: 2, full_name: 'Student A', username: 'studenta', role: 'student', group_id: 1, group_name: 'SSC' },
+    });
+    const dashRes = await app.request(
+      '/api/student/dashboard',
+      { headers: { Cookie: 'exam_session=valid-token' } },
+      { DB: studentDb, ASSETS: {} as Fetcher }
+    );
+    expect(dashRes.status).toBe(200);
+    expect(dashRes.headers.get('Cache-Control')).toBe('private, no-store');
+  });
 });

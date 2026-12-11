@@ -5,7 +5,10 @@ import { gradeSubmission, QuestionRow } from '../lib/grading';
 
 const student = new Hono<{ Bindings: Env; Variables: AppVariables }>();
 
-student.use('*', requireAuth, requireRole('student'));
+student.use('*', requireAuth, requireRole('student'), async (c, next) => {
+  await next();
+  c.header('Cache-Control', 'private, no-store');
+});
 
 student.get('/dashboard', async (c) => {
   const user = c.get('user');
@@ -215,6 +218,62 @@ student.get('/exams/:id/review', async (c) => {
     },
     questions: questions.results,
   });
+});
+
+student.get('/activity', async (c) => {
+  const user = c.get('user');
+  const timers = await c.env.DB.prepare(
+    `SELECT t.exam_no, t.started_at, e.subject, e.chapter_name
+     FROM exam_timers t
+     JOIN exams e ON t.exam_no = e.exam_no
+     WHERE t.student_id = ?
+     ORDER BY t.started_at DESC`
+  )
+    .bind(user.id)
+    .all<{ exam_no: number; started_at: string; subject: string; chapter_name: string }>();
+
+  const subs = await c.env.DB.prepare(
+    `SELECT s.exam_no, s.submitted_at, s.is_graded, s.score, s.total_marks, e.subject, e.chapter_name
+     FROM submissions s
+     JOIN exams e ON s.exam_no = e.exam_no
+     WHERE s.student_id = ?
+     ORDER BY s.submitted_at DESC`
+  )
+    .bind(user.id)
+    .all<{
+      exam_no: number;
+      submitted_at: string;
+      is_graded: number;
+      score: number;
+      total_marks: number;
+      subject: string;
+      chapter_name: string;
+    }>();
+
+  const events: Array<{ type: string; exam_no: number; title: string; timestamp: string; detail: string }> = [];
+  for (const t of timers.results) {
+    events.push({
+      type: 'started',
+      exam_no: t.exam_no,
+      title: `Started Exam ${String(t.exam_no).padStart(2, '0')} (${t.subject})`,
+      timestamp: t.started_at,
+      detail: t.chapter_name,
+    });
+  }
+  for (const s of subs.results) {
+    events.push({
+      type: s.is_graded ? 'graded' : 'submitted',
+      exam_no: s.exam_no,
+      title: s.is_graded
+        ? `Result Published: Exam ${String(s.exam_no).padStart(2, '0')} (${s.score}/${s.total_marks})`
+        : `Submitted Exam ${String(s.exam_no).padStart(2, '0')} (${s.subject})`,
+      timestamp: s.submitted_at,
+      detail: s.chapter_name,
+    });
+  }
+
+  events.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+  return c.json({ events });
 });
 
 export default student;
