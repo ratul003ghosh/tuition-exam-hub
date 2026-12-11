@@ -28,6 +28,7 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [passageIdx, setPassageIdx] = useState(0);
   const saveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -120,11 +121,19 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
   return (
     <div className="space-y-6 select-none no-print-exam relative">
       <div className="sticky top-16 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 py-3 px-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <span className="text-xs font-bold text-indigo-600">
-            Exam {String(examNo).padStart(2, '0')} &middot; {examMode} Mode
-          </span>
-          <h1 className="font-bold text-base">{title}</h1>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onBack}
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            &larr; Back
+          </button>
+          <div>
+            <span className="text-xs font-bold text-indigo-600">
+              Exam {String(examNo).padStart(2, '0')} &middot; {examMode} Mode
+            </span>
+            <h1 className="font-bold text-base">{title}</h1>
+          </div>
         </div>
         <div className="flex items-center gap-3">
           {examMode === 'FORM' && saveState !== 'idle' && (
@@ -203,7 +212,35 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
                 }
               });
 
-              return items.map((item, gIdx) => {
+              const isAllPassages = items.length > 0 && items.every((it) => it.kind === 'passage');
+              const visibleItems = isAllPassages ? [items[Math.min(passageIdx, items.length - 1)]] : items;
+
+              return (
+                <>
+                  {isAllPassages && (
+                    <div className="flex items-center justify-between bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 px-4 py-2.5 text-xs font-semibold">
+                      <span>Passage {passageIdx + 1} of {items.length}</span>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={passageIdx === 0}
+                          onClick={() => setPassageIdx((p) => Math.max(0, p - 1))}
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40"
+                        >
+                          &larr; Previous Passage
+                        </button>
+                        <button
+                          type="button"
+                          disabled={passageIdx >= items.length - 1}
+                          onClick={() => setPassageIdx((p) => Math.min(items.length - 1, p + 1))}
+                          className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white disabled:opacity-40"
+                        >
+                          Next Passage &rarr;
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {visibleItems.map((item, gIdx) => {
                 if (item.kind === 'passage') {
                   return (
                     <div key={`p-${gIdx}`} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
@@ -321,7 +358,9 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
                 )}
               </div>
                 );
-              });
+              })}
+                </>
+              );
             })()}
           </div>
 
