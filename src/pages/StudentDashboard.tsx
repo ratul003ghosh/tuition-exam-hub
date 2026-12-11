@@ -173,7 +173,7 @@ export default function StudentDashboard({ onTake, onReview }: Props) {
                 onClick={() => setTab(item.id)}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
                   active
-                    ? 'bg-indigo-600 text-white shadow-sm'
+                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-sm'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
