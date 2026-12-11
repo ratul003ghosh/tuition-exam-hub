@@ -119,7 +119,7 @@ export default function StudentDashboard({ onTake, onReview }: Props) {
   const now = Date.now();
   const available = exams.filter((e) => !e.submission_id && Date.parse(e.start_time) <= now && Date.parse(e.end_time) >= now);
   const upcoming = exams.filter((e) => !e.submission_id && Date.parse(e.start_time) > now);
-  const completed = exams.filter((e) => e.submission_id !== null);
+  const completed = exams.filter((e) => e.submission_id !== null || Date.parse(e.end_time) < now);
   const graded = completed.filter((e) => e.is_graded === 1 && (e.total_marks ?? 0) > 0);
 
   const avgPct =

@@ -189,7 +189,36 @@ student.get('/exams/:id/review', async (c) => {
       exam_type: string;
     }>();
 
-  if (!sub) return c.json({ error: 'Submission not found.' }, 404);
+  if (!sub) {
+    const pastExam = await c.env.DB.prepare(
+      `SELECT exam_no, subject, chapter_name, exam_type, end_time
+       FROM exams
+       WHERE exam_no = ? AND (group_id IS NULL OR ? IS NULL OR group_id = ?)`
+    )
+      .bind(examNo, user.group_id, user.group_id)
+      .first<{ exam_no: number; subject: string; chapter_name: string; exam_type: string; end_time: string }>();
+
+    if (pastExam && Date.parse(pastExam.end_time) < Date.now()) {
+      const questions = await c.env.DB.prepare(
+        'SELECT id, q_type, question_text, opt_a, opt_b, opt_c, opt_d, marks FROM questions WHERE exam_no = ? ORDER BY id ASC'
+      )
+        .bind(examNo)
+        .all();
+
+      return c.json({
+        waiting: false,
+        archiveOnly: true,
+        submission: {
+          subject: pastExam.subject,
+          chapter_name: pastExam.chapter_name,
+          exam_type: pastExam.exam_type,
+        },
+        questions: questions.results,
+      });
+    }
+
+    return c.json({ error: 'Submission not found.' }, 404);
+  }
 
   if (sub.is_graded === 0) {
     return c.json({
