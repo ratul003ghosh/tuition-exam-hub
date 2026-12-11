@@ -1,4 +1,4 @@
-import { useEffect, useState, FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Activity,
   Award,
@@ -70,12 +70,6 @@ export default function StudentDashboard({ onTake, onReview }: Props) {
   const [search, setSearch] = useState('');
   const [subjectFilter, setSubjectFilter] = useState<'ALL' | 'Math' | 'English'>('ALL');
 
-  // Profile password change
-  const [curPass, setCurPass] = useState('');
-  const [newPass, setNewPass] = useState('');
-  const [passMsg, setPassMsg] = useState<string | null>(null);
-  const [passErr, setPassErr] = useState<string | null>(null);
-
   async function loadData() {
     setLoading(true);
     setError(null);
@@ -97,23 +91,6 @@ export default function StudentDashboard({ onTake, onReview }: Props) {
   useEffect(() => {
     loadData();
   }, []);
-
-  async function handleChangePassword(e: FormEvent) {
-    e.preventDefault();
-    setPassMsg(null);
-    setPassErr(null);
-    try {
-      await api('/api/auth/change-password', {
-        method: 'POST',
-        body: JSON.stringify({ current_password: curPass, new_password: newPass }),
-      });
-      setCurPass('');
-      setNewPass('');
-      setPassMsg('Password updated successfully.');
-    } catch (err) {
-      setPassErr(err instanceof Error ? err.message : 'Failed to update password');
-    }
-  }
 
   if (loading) {
     return (
@@ -491,23 +468,12 @@ export default function StudentDashboard({ onTake, onReview }: Props) {
         )}
 
         {tab === 'profile' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-3">
-              <h2 className="font-semibold text-base">Account Information</h2>
-              <div className="text-sm"><strong>Full Name:</strong> {user?.full_name}</div>
-              <div className="text-sm"><strong>Username:</strong> @{user?.username}</div>
-              <div className="text-sm"><strong>Group:</strong> {user?.group_name ?? 'Unassigned'}</div>
-              <div className="text-sm"><strong>Role:</strong> Student</div>
-            </div>
-
-            <form onSubmit={handleChangePassword} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
-              <h2 className="font-semibold text-base">Change Password</h2>
-              {passMsg && <div className="text-xs text-emerald-600 font-semibold">{passMsg}</div>}
-              {passErr && <div className="text-xs text-rose-600 font-semibold">{passErr}</div>}
-              <input type="password" required placeholder="Current Password" value={curPass} onChange={(e) => setCurPass(e.target.value)} className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
-              <input type="password" required minLength={6} placeholder="New Password (min 6 chars)" value={newPass} onChange={(e) => setNewPass(e.target.value)} className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm" />
-              <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Update Password</button>
-            </form>
+          <div className="max-w-lg bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+            <h2 className="font-semibold text-base">Account Information</h2>
+            <div className="text-sm"><strong>Full Name:</strong> {user?.full_name}</div>
+            <div className="text-sm"><strong>Username:</strong> @{user?.username}</div>
+            <div className="text-sm"><strong>Group:</strong> {user?.group_name ?? 'Unassigned'}</div>
+            <div className="text-sm"><strong>Role:</strong> Student</div>
           </div>
         )}
       </div>
