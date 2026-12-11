@@ -69,8 +69,6 @@ export function gradeSubmission(
       const matched = candidates.some((c) => normalizeShortAnswer(c) === normStudent);
       if (matched) {
         score += q.marks;
-      } else {
-        needsReview = true;
       }
     }
   }
