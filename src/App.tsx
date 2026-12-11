@@ -18,6 +18,12 @@ export default function App() {
   const [view, setView] = useState<ViewState>({ name: 'dashboard' });
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark');
 
+  const printExamNo = Number(new URLSearchParams(window.location.search).get('printExam') || 0);
+  const [printData, setPrintData] = useState<{
+    exam: { exam_no: number; subject: string; chapter_name: string; exam_type: string; duration_mins: number };
+    questions: Array<{ id: number; q_type: string; question_text: string; opt_a: string | null; opt_b: string | null; opt_c: string | null; opt_d: string | null; correct_answer: string; marks: number }>;
+  } | null>(null);
+
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     localStorage.setItem('theme', dark ? 'dark' : 'light');
@@ -30,19 +36,6 @@ export default function App() {
       .finally(() => setLoading(false));
   }, []);
 
-  async function handleLogout() {
-    await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
-    setUser(null);
-    setView({ name: 'dashboard' });
-  }
-
-  if (loading) {
-    const printExamNo = Number(new URLSearchParams(window.location.search).get('printExam') || 0);
-  const [printData, setPrintData] = useState<{
-    exam: { exam_no: number; subject: string; chapter_name: string; exam_type: string; duration_mins: number };
-    questions: Array<{ id: number; q_type: string; question_text: string; opt_a: string | null; opt_b: string | null; opt_c: string | null; opt_d: string | null; correct_answer: string; marks: number }>;
-  } | null>(null);
-
   useEffect(() => {
     if (user?.role === 'teacher' && printExamNo > 0) {
       api<NonNullable<typeof printData>>(`/api/teacher/exams/${printExamNo}`)
@@ -51,7 +44,14 @@ export default function App() {
     }
   }, [user, printExamNo]);
 
-  if (user?.role === 'teacher' && printExamNo > 0) {
+  async function handleLogout() {
+    await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    setUser(null);
+    setView({ name: 'dashboard' });
+  }
+
+  if (loading) {
+    if (user?.role === 'teacher' && printExamNo > 0) {
     if (!printData) return <div className="p-8 text-center text-sm text-slate-500">Loading exam paper...</div>;
     return (
       <div className="max-w-4xl mx-auto p-8 bg-white text-slate-900 min-h-screen">
@@ -102,20 +102,6 @@ export default function App() {
   if (!user) {
     return <LoginPage onLogin={(u) => { setUser(u); setView({ name: 'dashboard' }); }} />;
   }
-
-  const printExamNo = Number(new URLSearchParams(window.location.search).get('printExam') || 0);
-  const [printData, setPrintData] = useState<{
-    exam: { exam_no: number; subject: string; chapter_name: string; exam_type: string; duration_mins: number };
-    questions: Array<{ id: number; q_type: string; question_text: string; opt_a: string | null; opt_b: string | null; opt_c: string | null; opt_d: string | null; correct_answer: string; marks: number }>;
-  } | null>(null);
-
-  useEffect(() => {
-    if (user?.role === 'teacher' && printExamNo > 0) {
-      api<NonNullable<typeof printData>>(`/api/teacher/exams/${printExamNo}`)
-        .then(setPrintData)
-        .catch(() => {});
-    }
-  }, [user, printExamNo]);
 
   if (user?.role === 'teacher' && printExamNo > 0) {
     if (!printData) return <div className="p-8 text-center text-sm text-slate-500">Loading exam paper...</div>;
