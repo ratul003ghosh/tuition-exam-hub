@@ -37,6 +37,38 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (user?.role !== 'student') return;
+    const blockContext = (e: MouseEvent) => e.preventDefault();
+    const blockKeys = (e: KeyboardEvent) => {
+      if (e.key === 'PrintScreen') {
+        navigator.clipboard?.writeText('').catch(() => {});
+      }
+      if ((e.ctrlKey || e.metaKey) && ['c', 'x', 'u', 's', 'p'].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+      }
+    };
+    const blurOnHide = () => {
+      document.body.style.filter = document.hidden ? 'blur(10px)' : 'none';
+    };
+    const blurOnWindow = () => { document.body.style.filter = 'blur(10px)'; };
+    const clearBlur = () => { document.body.style.filter = 'none'; };
+
+    document.addEventListener('contextmenu', blockContext);
+    document.addEventListener('keydown', blockKeys);
+    document.addEventListener('visibilitychange', blurOnHide);
+    window.addEventListener('blur', blurOnWindow);
+    window.addEventListener('focus', clearBlur);
+    return () => {
+      document.body.style.filter = 'none';
+      document.removeEventListener('contextmenu', blockContext);
+      document.removeEventListener('keydown', blockKeys);
+      document.removeEventListener('visibilitychange', blurOnHide);
+      window.removeEventListener('blur', blurOnWindow);
+      window.removeEventListener('focus', clearBlur);
+    };
+  }, [user]);
+
+  useEffect(() => {
     if (user?.role === 'teacher' && printExamNo > 0) {
       api<NonNullable<typeof printData>>(`/api/teacher/exams/${printExamNo}`)
         .then(setPrintData)
@@ -145,7 +177,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 ${user.role === 'student' ? 'select-none no-print-exam' : ''}`}>
       <nav className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <button
