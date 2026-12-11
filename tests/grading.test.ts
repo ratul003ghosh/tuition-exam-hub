@@ -29,4 +29,15 @@ describe('Short-answer normalization & grading', () => {
     expect(result.needsReview).toBe(true);
     expect(result.isGraded).toBe(false);
   });
+
+  it('auto-grades FILL_BLANK with alternatives and REARRANGE sequences', () => {
+    const result = gradeSubmission(
+      [
+        { id: 1, q_type: 'FILL_BLANK', correct_answer: 'for', acceptable_answers_json: '["towards"]', marks: 1 },
+        { id: 2, q_type: 'REARRANGE', correct_answer: 'c -> a -> b', acceptable_answers_json: null, marks: 2 },
+      ],
+      { '1': 'Towards', '2': 'c -> a -> b' }
+    );
+    expect(result).toEqual({ score: 3, totalMarks: 3, needsReview: false, isGraded: true });
+  });
 });

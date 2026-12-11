@@ -172,12 +172,16 @@ teacher.post('/exams', async (c) => {
       subject?: string;
       chapter_name?: string;
       exam_type?: string;
+      exam_mode?: 'PDF' | 'FORM';
+      total_marks?: number;
+      pdf_filename?: string;
+      pdf_base64?: string;
       group_id?: number | null;
       start_time?: string;
       end_time?: string;
       duration_mins?: number;
       questions?: Array<{
-        q_type: 'MCQ' | 'TF' | 'SHORT' | 'CQ';
+        q_type: 'MCQ' | 'TF' | 'SHORT' | 'FILL_BLANK' | 'REARRANGE' | 'CQ';
         question_text: string;
         opt_a?: string | null;
         opt_b?: string | null;
@@ -188,30 +192,12 @@ teacher.post('/exams', async (c) => {
         marks?: number;
       }>;
     }>()
-    .catch(() => ({} as {
-      subject?: string;
-      chapter_name?: string;
-      exam_type?: string;
-      group_id?: number | null;
-      start_time?: string;
-      end_time?: string;
-      duration_mins?: number;
-      questions?: Array<{
-        q_type: 'MCQ' | 'TF' | 'SHORT' | 'CQ';
-        question_text: string;
-        opt_a?: string | null;
-        opt_b?: string | null;
-        opt_c?: string | null;
-        opt_d?: string | null;
-        correct_answer: string;
-        acceptable_answers?: string[];
-        marks?: number;
-      }>;
-    }));
+    .catch(() => ({} as Record<string, never>));
 
   const subject = body.subject ?? '';
   const chapterName = (body.chapter_name ?? '').trim();
-  const examType = body.exam_type ?? '';
+  const examMode = body.exam_mode === 'PDF' ? 'PDF' : 'FORM';
+  const examType = body.exam_type ?? (examMode === 'PDF' ? 'CQ' : 'MCQ');
   const groupId = body.group_id ?? null;
   const startTime = body.start_time ?? '';
   const endTime = body.end_time ?? '';
@@ -224,15 +210,43 @@ teacher.post('/exams', async (c) => {
   if (!startTime || !endTime || Date.parse(endTime) <= Date.parse(startTime)) {
     return c.json({ error: 'Valid start_time and end_time (end > start) are required.' }, 400);
   }
-  if (!Array.isArray(questions) || questions.length === 0) {
-    return c.json({ error: 'At least one question is required.' }, 400);
+
+  if (examMode === 'PDF') {
+    const totalMarks = Math.max(1, Number(body.total_marks ?? 0));
+    const pdfBase64 = body.pdf_base64 ?? '';
+    const pdfFilename = (body.pdf_filename ?? 'exam.pdf').trim();
+    if (!pdfBase64 || pdfBase64.length > 2_100_000) {
+      return c.json({ error: 'A valid PDF file (max ~1.5MB) is required for PDF-Based Examination.' }, 400);
+    }
+
+    const examRes = await c.env.DB.prepare(
+      `INSERT INTO exams (subject, chapter_name, exam_type, exam_mode, total_marks, group_id, start_time, end_time, duration_mins)
+       VALUES (?, ?, ?, 'PDF', ?, ?, ?, ?, ?)`
+    )
+      .bind(subject, chapterName, examType, totalMarks, groupId, startTime, endTime, durationMins)
+      .run();
+
+    const examNo = examRes.meta.last_row_id;
+    await c.env.DB.prepare(
+      'INSERT INTO exam_pdfs (exam_no, filename, content_base64) VALUES (?, ?, ?)'
+    )
+      .bind(examNo, pdfFilename, pdfBase64)
+      .run();
+
+    return c.json({ exam_no: examNo }, 201);
   }
 
+  if (!Array.isArray(questions) || questions.length === 0) {
+    return c.json({ error: 'At least one question is required for Form-Based Examination.' }, 400);
+  }
+
+  const computedTotal = questions.reduce((sum, q) => sum + Math.max(0.5, Number(q.marks ?? 1)), 0);
+
   const examRes = await c.env.DB.prepare(
-    `INSERT INTO exams (subject, chapter_name, exam_type, group_id, start_time, end_time, duration_mins)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO exams (subject, chapter_name, exam_type, exam_mode, total_marks, group_id, start_time, end_time, duration_mins)
+     VALUES (?, ?, ?, 'FORM', ?, ?, ?, ?, ?)`
   )
-    .bind(subject, chapterName, examType, groupId, startTime, endTime, durationMins)
+    .bind(subject, chapterName, examType, computedTotal, groupId, startTime, endTime, durationMins)
     .run();
 
   const examNo = examRes.meta.last_row_id;
@@ -257,6 +271,23 @@ teacher.post('/exams', async (c) => {
 
   await c.env.DB.batch(stmts);
   return c.json({ exam_no: examNo }, 201);
+});
+
+teacher.get('/exams/:id/pdf', async (c) => {
+  const examNo = parseInt(c.req.param('id'), 10);
+  const pdf = await c.env.DB.prepare('SELECT filename, content_base64 FROM exam_pdfs WHERE exam_no = ?')
+    .bind(examNo)
+    .first<{ filename: string; content_base64: string }>();
+
+  if (!pdf) return c.json({ error: 'PDF not found.' }, 404);
+  const bin = Uint8Array.from(atob(pdf.content_base64), (ch) => ch.charCodeAt(0));
+  return new Response(bin, {
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="${pdf.filename}"`,
+      'Cache-Control': 'private, no-store',
+    },
+  });
 });
 
 teacher.get('/exams/:id', async (c) => {

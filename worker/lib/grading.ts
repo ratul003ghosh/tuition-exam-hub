@@ -15,7 +15,7 @@ export interface GradeResult {
 
 export interface QuestionRow {
   id: number;
-  q_type: 'MCQ' | 'TF' | 'SHORT' | 'CQ';
+  q_type: 'MCQ' | 'TF' | 'SHORT' | 'FILL_BLANK' | 'REARRANGE' | 'CQ';
   correct_answer: string;
   acceptable_answers_json: string | null;
   marks: number;
@@ -47,7 +47,14 @@ export function gradeSubmission(
       continue;
     }
 
-    if (q.q_type === 'SHORT') {
+    if (q.q_type === 'REARRANGE') {
+      if (raw !== '' && normalizeShortAnswer(raw) === normalizeShortAnswer(q.correct_answer)) {
+        score += q.marks;
+      }
+      continue;
+    }
+
+    if (q.q_type === 'SHORT' || q.q_type === 'FILL_BLANK') {
       if (raw === '') continue;
       const normStudent = normalizeShortAnswer(raw);
       const candidates = [q.correct_answer];
@@ -63,7 +70,6 @@ export function gradeSubmission(
       if (matched) {
         score += q.marks;
       } else {
-        // Non-empty non-exact short answers are flagged for teacher review
         needsReview = true;
       }
     }

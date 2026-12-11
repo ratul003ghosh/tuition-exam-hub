@@ -68,25 +68,35 @@ student.get('/exams/:id', async (c) => {
     return c.json({ error: 'Exam deadline has passed.', end_time: exam.end_time }, 403);
   }
 
-  // Server-synced timer in D1
-  let timer = await c.env.DB.prepare(
-    'SELECT started_at FROM exam_timers WHERE exam_no = ? AND student_id = ?'
+  // Server-synced single-attempt in D1 (exam_attempts)
+  let attempt = await c.env.DB.prepare(
+    'SELECT id, started_at, deadline_at, status, saved_answers_json FROM exam_attempts WHERE exam_no = ? AND student_id = ?'
   )
     .bind(examNo, user.id)
-    .first<{ started_at: string }>();
+    .first<{ id: number; started_at: string; deadline_at: string; status: string; saved_answers_json: string }>();
 
-  if (!timer) {
+  if (!attempt) {
     const startedAt = new Date(now).toISOString();
-    await c.env.DB.prepare(
-      'INSERT INTO exam_timers (exam_no, student_id, started_at) VALUES (?, ?, ?)'
+    const deadlineMs = Math.min(Date.parse(exam.end_time), now + exam.duration_mins * 60_000);
+    const deadlineAt = new Date(deadlineMs).toISOString();
+    const ins = await c.env.DB.prepare(
+      `INSERT INTO exam_attempts (exam_no, student_id, started_at, deadline_at, status, saved_answers_json)
+       VALUES (?, ?, ?, ?, 'in_progress', '{}')`
     )
-      .bind(examNo, user.id, startedAt)
+      .bind(examNo, user.id, startedAt, deadlineAt)
       .run();
-    timer = { started_at: startedAt };
+    attempt = {
+      id: ins.meta.last_row_id,
+      started_at: startedAt,
+      deadline_at: deadlineAt,
+      status: 'in_progress',
+      saved_answers_json: '{}',
+    };
+  } else if (attempt.status !== 'in_progress') {
+    return c.json({ error: 'Attempt already completed or expired.', alreadySubmitted: true }, 409);
   }
 
-  const elapsedSec = Math.floor((now - Date.parse(timer.started_at)) / 1000);
-  const remainingSeconds = Math.max(0, exam.duration_mins * 60 - elapsedSec);
+  const remainingSeconds = Math.max(0, Math.floor((Date.parse(attempt.deadline_at) - now) / 1000));
 
   // Never expose correct_answer or acceptable_answers_json
   const questions = await c.env.DB.prepare(
@@ -98,8 +108,74 @@ student.get('/exams/:id', async (c) => {
 
   return c.json({
     exam,
+    attemptId: attempt.id,
+    deadlineAt: attempt.deadline_at,
+    savedAnswers: JSON.parse(attempt.saved_answers_json || '{}'),
     remainingSeconds,
     questions: questions.results,
+  });
+});
+
+student.put('/exams/:id/save', async (c) => {
+  const user = c.get('user');
+  const examNo = parseInt(c.req.param('id'), 10);
+
+  const attempt = await c.env.DB.prepare(
+    'SELECT id, deadline_at, status FROM exam_attempts WHERE exam_no = ? AND student_id = ?'
+  )
+    .bind(examNo, user.id)
+    .first<{ id: number; deadline_at: string; status: string }>();
+
+  if (!attempt || attempt.status !== 'in_progress') {
+    return c.json({ error: 'No active attempt found.' }, 403);
+  }
+
+  if (Date.now() > Date.parse(attempt.deadline_at) + 15_000) {
+    return c.json({ error: 'Attempt deadline has expired.' }, 403);
+  }
+
+  const body = await c.req
+    .json<{ answers?: Record<string, string> }>()
+    .catch(() => ({} as { answers?: Record<string, string> }));
+
+  await c.env.DB.prepare(
+    `UPDATE exam_attempts SET saved_answers_json = ?, updated_at = datetime('now', '+6 hours') WHERE id = ?`
+  )
+    .bind(JSON.stringify(body.answers ?? {}), attempt.id)
+    .run();
+
+  return c.json({ ok: true, savedAt: new Date().toISOString() });
+});
+
+student.get('/exams/:id/pdf', async (c) => {
+  const user = c.get('user');
+  const examNo = parseInt(c.req.param('id'), 10);
+
+  const exam = await c.env.DB.prepare(
+    `SELECT start_time, end_time FROM exams WHERE exam_no = ? AND exam_mode = 'PDF' AND (group_id IS NULL OR ? IS NULL OR group_id = ?)`
+  )
+    .bind(examNo, user.group_id, user.group_id)
+    .first<{ start_time: string; end_time: string }>();
+
+  if (!exam) return c.json({ error: 'PDF exam not found.' }, 404);
+
+  const now = Date.now();
+  if (now < Date.parse(exam.start_time) || now > Date.parse(exam.end_time)) {
+    return c.json({ error: 'PDF is only accessible during the active examination window.' }, 403);
+  }
+
+  const pdf = await c.env.DB.prepare('SELECT filename, content_base64 FROM exam_pdfs WHERE exam_no = ?')
+    .bind(examNo)
+    .first<{ filename: string; content_base64: string }>();
+
+  if (!pdf) return c.json({ error: 'PDF file not found.' }, 404);
+  const bin = Uint8Array.from(atob(pdf.content_base64), (ch) => ch.charCodeAt(0));
+  return new Response(bin, {
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="${pdf.filename}"`,
+      'Cache-Control': 'private, no-store',
+    },
   });
 });
 
@@ -143,6 +219,13 @@ student.post('/exams/:id/submit', async (c) => {
     .all<QuestionRow>();
 
   const result = gradeSubmission(qRows.results, answers);
+
+  await c.env.DB.prepare(
+    `UPDATE exam_attempts SET status = 'submitted', submitted_at = datetime('now', '+6 hours'), saved_answers_json = ?
+     WHERE exam_no = ? AND student_id = ?`
+  )
+    .bind(JSON.stringify(answers), examNo, user.id)
+    .run();
 
   await c.env.DB.prepare(
     `INSERT INTO submissions (exam_no, student_id, answers_json, score, total_marks, needs_review, is_graded)
