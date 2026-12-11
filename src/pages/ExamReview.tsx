@@ -7,7 +7,7 @@ interface Props {
   onBack: () => void;
 }
 
-export default function ExamReview({ examNo, onBack }: Props) {
+export default function ExamReview({ examNo, user, onBack }: Props) {
   const [data, setData] = useState<{
     waiting: boolean;
     submission: { subject: string; chapter_name: string; score?: number; total_marks?: number; answers?: Record<string, string> };
@@ -19,6 +19,24 @@ export default function ExamReview({ examNo, onBack }: Props) {
       .then(setData)
       .catch(() => {});
   }, [examNo]);
+
+  useEffect(() => {
+    const blockContext = (e: MouseEvent) => e.preventDefault();
+    const blockKeys = (e: KeyboardEvent) => {
+      if (e.key === 'PrintScreen') {
+        navigator.clipboard?.writeText('').catch(() => {});
+      }
+      if ((e.ctrlKey || e.metaKey) && ['c', 'x', 'u', 's', 'p'].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('contextmenu', blockContext);
+    document.addEventListener('keydown', blockKeys);
+    return () => {
+      document.removeEventListener('contextmenu', blockContext);
+      document.removeEventListener('keydown', blockKeys);
+    };
+  }, []);
 
   if (!data) return <div className="text-sm text-slate-500">Loading review...</div>;
 
@@ -37,7 +55,19 @@ export default function ExamReview({ examNo, onBack }: Props) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 select-none no-print-exam relative">
+      {/* Dynamic Watermark */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-40 flex flex-wrap items-center justify-center gap-16 opacity-[0.06] -rotate-12 overflow-hidden"
+      >
+        {Array.from({ length: 10 }).map((_, i) => (
+          <span key={i} className="text-sm font-bold whitespace-nowrap">
+            {user.full_name} (@{user.username}) | Exam {String(examNo).padStart(2, '0')}
+          </span>
+        ))}
+      </div>
+
       <button onClick={onBack} className="text-sm font-medium text-slate-600 dark:text-slate-400">
         &larr; Back to Dashboard
       </button>

@@ -142,6 +142,20 @@ teacher.post('/students/:id/reset-password', async (c) => {
   return c.json({ ok: true });
 });
 
+teacher.delete('/students/:id', async (c) => {
+  const id = parseInt(c.req.param('id'), 10);
+  if (!id) return c.json({ error: 'Invalid student ID.' }, 400);
+
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
+    c.env.DB.prepare('DELETE FROM exam_timers WHERE student_id = ?').bind(id),
+    c.env.DB.prepare('DELETE FROM submissions WHERE student_id = ?').bind(id),
+    c.env.DB.prepare("DELETE FROM users WHERE id = ? AND role = 'student'").bind(id),
+  ]);
+
+  return c.json({ ok: true });
+});
+
 teacher.get('/exams', async (c) => {
   const rows = await c.env.DB.prepare(
     `SELECT e.*, g.name AS group_name

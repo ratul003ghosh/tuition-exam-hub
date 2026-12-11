@@ -134,6 +134,22 @@ export default function TeacherDashboard() {
   const [curPass, setCurPass] = useState('');
   const [updPass, setUpdPass] = useState('');
 
+  // View Exam modal/panel
+  const [viewingExam, setViewingExam] = useState<{
+    exam: ExamRow;
+    questions: Array<{
+      id: number;
+      q_type: string;
+      question_text: string;
+      opt_a: string | null;
+      opt_b: string | null;
+      opt_c: string | null;
+      opt_d: string | null;
+      correct_answer: string;
+      marks: number;
+    }>;
+  } | null>(null);
+
   async function loadAll() {
     const [dashRes, exRes, subsRes, qbRes] = await Promise.allSettled([
       api<{ stats: typeof stats; students: StudentRow[]; groups: Group[] }>('/api/teacher/dashboard'),
@@ -184,6 +200,26 @@ export default function TeacherDashboard() {
       await loadAll();
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Failed to add student', true);
+    }
+  }
+
+  async function handleDeleteStudent(id: number, name: string) {
+    if (!confirm(`Delete student "${name}" and all their submissions? This cannot be undone.`)) return;
+    try {
+      await api(`/api/teacher/students/${id}`, { method: 'DELETE' });
+      notify(`Student "${name}" deleted.`);
+      await loadAll();
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Failed to delete student', true);
+    }
+  }
+
+  async function handleViewExam(examNo: number) {
+    try {
+      const res = await api<NonNullable<typeof viewingExam>>(`/api/teacher/exams/${examNo}`);
+      setViewingExam(res);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Failed to load exam questions', true);
     }
   }
 
@@ -429,6 +465,7 @@ export default function TeacherDashboard() {
                     <th className="py-2 pr-4">Username</th>
                     <th className="py-2 pr-4">Group</th>
                     <th className="py-2 pr-4">Avg %</th>
+                    <th className="py-2 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -438,6 +475,14 @@ export default function TeacherDashboard() {
                       <td className="py-3 pr-4">@{s.username}</td>
                       <td className="py-3 pr-4">{s.group_name ?? '—'}</td>
                       <td className="py-3 pr-4">{Number(s.avg_pct ?? 0).toFixed(1)}%</td>
+                      <td className="py-3 text-right">
+                        <button
+                          onClick={() => handleDeleteStudent(s.id, s.full_name)}
+                          className="text-xs px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-semibold hover:bg-rose-100 transition"
+                        >
+                          Delete
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -646,7 +691,8 @@ export default function TeacherDashboard() {
                     <th className="py-2 pr-4">Subject</th>
                     <th className="py-2 pr-4">Chapter</th>
                     <th className="py-2 pr-4">Type</th>
-                    <th className="py-2">Group</th>
+                    <th className="py-2 pr-4">Group</th>
+                    <th className="py-2 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -656,12 +702,60 @@ export default function TeacherDashboard() {
                       <td className="py-3 pr-4">{ex.subject}</td>
                       <td className="py-3 pr-4">{ex.chapter_name}</td>
                       <td className="py-3 pr-4">{ex.exam_type}</td>
-                      <td className="py-3">{ex.group_name ?? 'All'}</td>
+                      <td className="py-3 pr-4">{ex.group_name ?? 'All'}</td>
+                      <td className="py-3 text-right">
+                        <button
+                          onClick={() => handleViewExam(ex.exam_no)}
+                          className="text-xs px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-100 transition"
+                        >
+                          View Questions
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+
+            {viewingExam && (
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-indigo-200 dark:border-indigo-800 p-6 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                  <div>
+                    <h3 className="font-bold text-lg">
+                      Exam {String(viewingExam.exam.exam_no).padStart(2, '0')} &mdash; {viewingExam.exam.subject}
+                    </h3>
+                    <p className="text-xs text-slate-500">{viewingExam.exam.chapter_name} ({viewingExam.questions.length} questions)</p>
+                  </div>
+                  <button
+                    onClick={() => setViewingExam(null)}
+                    className="text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold"
+                  >
+                    Close
+                  </button>
+                </div>
+                <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
+                  {viewingExam.questions.map((q, idx) => (
+                    <div key={q.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2 text-sm">
+                      <div className="flex justify-between gap-3 font-semibold">
+                        <span>Q{idx + 1} [{q.q_type}]. {q.question_text}</span>
+                        <span className="text-xs text-slate-500 shrink-0">{q.marks}m</span>
+                      </div>
+                      {q.q_type === 'MCQ' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+                          <div>A. {q.opt_a}</div>
+                          <div>B. {q.opt_b}</div>
+                          <div>C. {q.opt_c}</div>
+                          <div>D. {q.opt_d}</div>
+                        </div>
+                      )}
+                      <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                        Answer: {q.correct_answer}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
