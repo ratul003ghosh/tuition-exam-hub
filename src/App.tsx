@@ -37,7 +37,62 @@ export default function App() {
   }
 
   if (loading) {
+    const printExamNo = Number(new URLSearchParams(window.location.search).get('printExam') || 0);
+  const [printData, setPrintData] = useState<{
+    exam: { exam_no: number; subject: string; chapter_name: string; exam_type: string; duration_mins: number };
+    questions: Array<{ id: number; q_type: string; question_text: string; opt_a: string | null; opt_b: string | null; opt_c: string | null; opt_d: string | null; correct_answer: string; marks: number }>;
+  } | null>(null);
+
+  useEffect(() => {
+    if (user?.role === 'teacher' && printExamNo > 0) {
+      api<NonNullable<typeof printData>>(`/api/teacher/exams/${printExamNo}`)
+        .then(setPrintData)
+        .catch(() => {});
+    }
+  }, [user, printExamNo]);
+
+  if (user?.role === 'teacher' && printExamNo > 0) {
+    if (!printData) return <div className="p-8 text-center text-sm text-slate-500">Loading exam paper...</div>;
     return (
+      <div className="max-w-4xl mx-auto p-8 bg-white text-slate-900 min-h-screen">
+        <div className="flex justify-end mb-4 print:hidden">
+          <button onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold">
+            Print / Save as PDF
+          </button>
+        </div>
+        <div className="border-b-2 border-slate-900 pb-4 mb-6 text-center">
+          <h1 className="text-2xl font-bold">
+            Exam {String(printData.exam.exam_no).padStart(2, '0')} &mdash; {printData.exam.subject} ({printData.exam.exam_type})
+          </h1>
+          <p className="text-sm text-slate-700 mt-1">{printData.exam.chapter_name}</p>
+          <p className="text-xs text-slate-500 mt-1">
+            Duration: {printData.exam.duration_mins} mins &middot; Total Questions: {printData.questions.length}
+          </p>
+        </div>
+        <div className="space-y-5">
+          {printData.questions.map((q, idx) => (
+            <div key={q.id} className="border border-slate-200 rounded-xl p-4 break-inside-avoid">
+              <div className="flex justify-between gap-4 font-semibold text-sm mb-2">
+                <span>Q{idx + 1} [{q.q_type}]. {q.question_text}</span>
+                <span className="shrink-0 text-xs text-slate-500">{q.marks}m</span>
+              </div>
+              {q.q_type === 'MCQ' && (
+                <div className="grid grid-cols-2 gap-1.5 text-xs text-slate-700 mt-2">
+                  <div>A. {q.opt_a}</div>
+                  <div>B. {q.opt_b}</div>
+                  <div>C. {q.opt_c}</div>
+                  <div>D. {q.opt_d}</div>
+                </div>
+              )}
+              <div className="mt-2 text-xs font-semibold text-emerald-700">Answer: {q.correct_answer}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
       <div className="min-h-screen flex items-center justify-center text-sm text-slate-500">
         Loading portal...
       </div>
@@ -46,6 +101,61 @@ export default function App() {
 
   if (!user) {
     return <LoginPage onLogin={(u) => { setUser(u); setView({ name: 'dashboard' }); }} />;
+  }
+
+  const printExamNo = Number(new URLSearchParams(window.location.search).get('printExam') || 0);
+  const [printData, setPrintData] = useState<{
+    exam: { exam_no: number; subject: string; chapter_name: string; exam_type: string; duration_mins: number };
+    questions: Array<{ id: number; q_type: string; question_text: string; opt_a: string | null; opt_b: string | null; opt_c: string | null; opt_d: string | null; correct_answer: string; marks: number }>;
+  } | null>(null);
+
+  useEffect(() => {
+    if (user?.role === 'teacher' && printExamNo > 0) {
+      api<NonNullable<typeof printData>>(`/api/teacher/exams/${printExamNo}`)
+        .then(setPrintData)
+        .catch(() => {});
+    }
+  }, [user, printExamNo]);
+
+  if (user?.role === 'teacher' && printExamNo > 0) {
+    if (!printData) return <div className="p-8 text-center text-sm text-slate-500">Loading exam paper...</div>;
+    return (
+      <div className="max-w-4xl mx-auto p-8 bg-white text-slate-900 min-h-screen">
+        <div className="flex justify-end mb-4 print:hidden">
+          <button onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold">
+            Print / Save as PDF
+          </button>
+        </div>
+        <div className="border-b-2 border-slate-900 pb-4 mb-6 text-center">
+          <h1 className="text-2xl font-bold">
+            Exam {String(printData.exam.exam_no).padStart(2, '0')} &mdash; {printData.exam.subject} ({printData.exam.exam_type})
+          </h1>
+          <p className="text-sm text-slate-700 mt-1">{printData.exam.chapter_name}</p>
+          <p className="text-xs text-slate-500 mt-1">
+            Duration: {printData.exam.duration_mins} mins &middot; Total Questions: {printData.questions.length}
+          </p>
+        </div>
+        <div className="space-y-5">
+          {printData.questions.map((q, idx) => (
+            <div key={q.id} className="border border-slate-200 rounded-xl p-4 break-inside-avoid">
+              <div className="flex justify-between gap-4 font-semibold text-sm mb-2">
+                <span>Q{idx + 1} [{q.q_type}]. {q.question_text}</span>
+                <span className="shrink-0 text-xs text-slate-500">{q.marks}m</span>
+              </div>
+              {q.q_type === 'MCQ' && (
+                <div className="grid grid-cols-2 gap-1.5 text-xs text-slate-700 mt-2">
+                  <div>A. {q.opt_a}</div>
+                  <div>B. {q.opt_b}</div>
+                  <div>C. {q.opt_c}</div>
+                  <div>D. {q.opt_d}</div>
+                </div>
+              )}
+              <div className="mt-2 text-xs font-semibold text-emerald-700">Answer: {q.correct_answer}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   return (

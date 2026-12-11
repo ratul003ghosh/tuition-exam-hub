@@ -15,10 +15,10 @@ student.get('/dashboard', async (c) => {
      FROM exams e
      LEFT JOIN student_groups g ON e.group_id = g.id
      LEFT JOIN submissions s ON e.exam_no = s.exam_no AND s.student_id = ?
-     WHERE e.group_id IS NULL OR e.group_id = ?
+     WHERE e.group_id IS NULL OR ? IS NULL OR e.group_id = ?
      ORDER BY e.exam_no DESC`
   )
-    .bind(user.id, user.group_id)
+    .bind(user.id, user.group_id, user.group_id)
     .all();
 
   return c.json({
@@ -42,9 +42,9 @@ student.get('/exams/:id', async (c) => {
   }
 
   const exam = await c.env.DB.prepare(
-    `SELECT * FROM exams WHERE exam_no = ? AND (group_id IS NULL OR group_id = ?)`
+    `SELECT * FROM exams WHERE exam_no = ? AND (group_id IS NULL OR ? IS NULL OR group_id = ?)`
   )
-    .bind(examNo, user.group_id)
+    .bind(examNo, user.group_id, user.group_id)
     .first<{
       exam_no: number;
       subject: string;
@@ -115,9 +115,9 @@ student.post('/exams/:id/submit', async (c) => {
   }
 
   const exam = await c.env.DB.prepare(
-    `SELECT * FROM exams WHERE exam_no = ? AND (group_id IS NULL OR group_id = ?)`
+    `SELECT * FROM exams WHERE exam_no = ? AND (group_id IS NULL OR ? IS NULL OR group_id = ?)`
   )
-    .bind(examNo, user.group_id)
+    .bind(examNo, user.group_id, user.group_id)
     .first<{ start_time: string; end_time: string }>();
 
   if (!exam) return c.json({ error: 'Exam not found.' }, 404);

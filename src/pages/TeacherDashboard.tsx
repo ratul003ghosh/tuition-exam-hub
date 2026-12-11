@@ -214,15 +214,6 @@ export default function TeacherDashboard() {
     }
   }
 
-  async function handleViewExam(examNo: number) {
-    try {
-      const res = await api<NonNullable<typeof viewingExam>>(`/api/teacher/exams/${examNo}`);
-      setViewingExam(res);
-    } catch (e) {
-      notify(e instanceof Error ? e.message : 'Failed to load exam questions', true);
-    }
-  }
-
   async function handleAddGroup(e: FormEvent) {
     e.preventDefault();
     try {
@@ -704,12 +695,14 @@ export default function TeacherDashboard() {
                       <td className="py-3 pr-4">{ex.exam_type}</td>
                       <td className="py-3 pr-4">{ex.group_name ?? 'All'}</td>
                       <td className="py-3 text-right">
-                        <button
-                          onClick={() => handleViewExam(ex.exam_no)}
-                          className="text-xs px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-100 transition"
+                        <a
+                          href={`/?printExam=${ex.exam_no}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-block text-xs px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-100 transition"
                         >
-                          View Questions
-                        </button>
+                          View / Print PDF
+                        </a>
                       </td>
                     </tr>
                   ))}
