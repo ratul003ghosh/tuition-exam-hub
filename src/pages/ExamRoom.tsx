@@ -270,93 +270,93 @@ export default function ExamRoom({ examNo, user, onDone, onBack }: Props) {
 
                 const { q, idx } = item;
                 return (
-              <div key={q.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
-                <div className="flex justify-between gap-4 mb-3">
-                  <div className="font-semibold whitespace-pre-line">
-                    <span className="text-indigo-600 mr-2">Q{idx + 1}.</span>
-                    {q.question_text}
-                  </div>
-                  <span className="text-xs px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 shrink-0">{q.marks}m</span>
-                </div>
+                  <div key={q.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+                    <div className="flex justify-between gap-4 mb-3">
+                      <div className="font-semibold whitespace-pre-line">
+                        <span className="text-indigo-600 mr-2">Q{idx + 1}.</span>
+                        {q.question_text}
+                      </div>
+                      <span className="text-xs px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 shrink-0">{q.marks}m</span>
+                    </div>
 
-                {q.q_type === 'MCQ' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {(['A', 'B', 'C', 'D'] as const).map((letter) => {
-                      const text = q[`opt_${letter.toLowerCase()}` as keyof Question] as string | null;
-                      const checked = answers[String(q.id)] === letter;
-                      return (
-                        <label
-                          key={letter}
-                          className={`cursor-pointer px-4 py-2.5 rounded-xl border text-sm transition ${checked
-                            ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950 font-semibold'
-                            : 'border-slate-200 dark:border-slate-800'
-                            }`}
-                        >
-                          <input
-                            type="radio"
-                            name={`q-${q.id}`}
-                            value={letter}
-                            checked={checked}
-                            onChange={() => updateAnswer(q.id, letter)}
-                            className="sr-only"
-                          />
-                          <span className="font-bold mr-2">{letter}.</span>
-                          {text}
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
+                    {q.q_type === 'MCQ' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {(['A', 'B', 'C', 'D'] as const).map((letter) => {
+                          const text = q[`opt_${letter.toLowerCase()}` as keyof Question] as string | null;
+                          const checked = answers[String(q.id)] === letter;
+                          return (
+                            <label
+                              key={letter}
+                              className={`cursor-pointer px-4 py-2.5 rounded-xl border text-sm transition ${checked
+                                ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950 font-semibold'
+                                : 'border-slate-200 dark:border-slate-800'
+                                }`}
+                            >
+                              <input
+                                type="radio"
+                                name={`q-${q.id}`}
+                                value={letter}
+                                checked={checked}
+                                onChange={() => updateAnswer(q.id, letter)}
+                                className="sr-only"
+                              />
+                              <span className="font-bold mr-2">{letter}.</span>
+                              {text}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
 
-                {q.q_type === 'TF' && (
-                  <div className="flex gap-3">
-                    {['True', 'False'].map((val) => {
-                      const checked = answers[String(q.id)] === val;
-                      return (
-                        <label
-                          key={val}
-                          className={`cursor-pointer px-5 py-2 rounded-xl border text-sm ${checked
-                            ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950 font-semibold'
-                            : 'border-slate-200 dark:border-slate-800'
-                            }`}
-                        >
-                          <input
-                            type="radio"
-                            name={`q-${q.id}`}
-                            value={val}
-                            checked={checked}
-                            onChange={() => updateAnswer(q.id, val)}
-                            className="sr-only"
-                          />
-                          {val}
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
+                    {q.q_type === 'TF' && (
+                      <div className="flex gap-3">
+                        {['True', 'False'].map((val) => {
+                          const checked = answers[String(q.id)] === val;
+                          return (
+                            <label
+                              key={val}
+                              className={`cursor-pointer px-5 py-2 rounded-xl border text-sm ${checked
+                                ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950 font-semibold'
+                                : 'border-slate-200 dark:border-slate-800'
+                                }`}
+                            >
+                              <input
+                                type="radio"
+                                name={`q-${q.id}`}
+                                value={val}
+                                checked={checked}
+                                onChange={() => updateAnswer(q.id, val)}
+                                className="sr-only"
+                              />
+                              {val}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
 
-                {(q.q_type === 'SHORT' || q.q_type === 'FILL_BLANK' || q.q_type === 'REARRANGE') && (
-                  <input
-                    type="text"
-                    value={answers[String(q.id)] ?? ''}
-                    onChange={(e) => updateAnswer(q.id, e.target.value)}
-                    placeholder={
-                      q.q_type === 'REARRANGE'
-                        ? 'Enter the correct sequence...'
-                        : q.q_type === 'FILL_BLANK'
-                          ? 'Fill in the blank...'
-                          : 'Type your short answer...'
-                    }
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
-                  />
-                )}
+                    {(q.q_type === 'SHORT' || q.q_type === 'FILL_BLANK' || q.q_type === 'REARRANGE') && (
+                      <input
+                        type="text"
+                        value={answers[String(q.id)] ?? ''}
+                        onChange={(e) => updateAnswer(q.id, e.target.value)}
+                        placeholder={
+                          q.q_type === 'REARRANGE'
+                            ? 'Enter the correct sequence...'
+                            : q.q_type === 'FILL_BLANK'
+                              ? 'Fill in the blank...'
+                              : 'Type your short answer...'
+                        }
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
+                      />
+                    )}
 
-                {q.q_type === 'CQ' && (
-                  <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/30 p-3.5 text-xs text-amber-800 dark:text-amber-300">
-                    Write your answer on paper and submit it to your teacher for manual grading.
+                    {q.q_type === 'CQ' && (
+                      <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/30 p-3.5 text-xs text-amber-800 dark:text-amber-300">
+                        Write your answer on paper and submit it to your teacher for manual grading.
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
                 );
               })}
                 </>
